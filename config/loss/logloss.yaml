@@ -1,0 +1,2 @@
+_target_: src.loss.LoglossObjective
+test: "value_for_logloss"

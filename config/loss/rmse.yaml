@@ -1,0 +1,2 @@
+_target_: src.loss.RmseObjective
+test: "value_for_rmse"

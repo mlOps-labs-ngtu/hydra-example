@@ -1,0 +1,5 @@
+defaults:
+  - dataset: ds1
+  - loss: null
+  - model: lgbm
+  - _self_

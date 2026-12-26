@@ -7,6 +7,7 @@ CatBoost поддерживается ClearML нативно (PatchCatBoostModel
 """
 
 import logging
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -45,14 +46,24 @@ def log_model(task: Task, model, framework: str = "CatBoost") -> None:
     with tempfile.TemporaryDirectory() as tmpdir:
         model_path = Path(tmpdir) / "model"
         model.save_model(str(model_path))
-        # CatBoost сохраняется как каталог; упаковываем в zip одним файлом
-        zip_path = task.update_output_model(
-            model_path=str(model_path),
+
+        # CatBoost сохраняет модель как каталог (model + model.json),
+        # а ClearML скачивает по пути ОДИН файл.
+        # Архивируем каталог в zip и загружаем его.
+        zip_path = shutil.make_archive(
+            base_name=str(model_path),
+            format="zip",
+            root_dir=tmpdir,
+            base_dir=model_path.name,
+        )
+
+        model_url = task.update_output_model(
+            model_path=zip_path,
             model_name=f"{framework} model",
             tags=[framework.lower()],
-            auto_delete_file=True,
+            auto_delete_file=False,  # не удалять zip сразу: он наш локальный файл
         )
-    log.info("Модель загружена в ClearML: %s", zip_path)
+    log.info("Модель загружена в ClearML: %s", model_url)
 
 
 def log_evaluation_plots(
@@ -76,7 +87,7 @@ def log_evaluation_plots(
 
     # 1. Scatter: факт vs прогноз
     scatter = create_2d_scatter_series(
-        np_row_wise=np.vstack([y_plot, y_plot_pred]),
+        np_row_wise=np.column_stack([y_plot, y_plot_pred]),
         title="Test: Actual vs Predicted",
         series_name="samples",
         xtitle="Actual",
@@ -87,7 +98,7 @@ def log_evaluation_plots(
 
     # 2. Остатки против предсказаний
     resid_scatter = create_2d_scatter_series(
-        np_row_wise=np.vstack([y_plot_pred, residuals]),
+        np_row_wise=np.column_stack([y_plot_pred, residuals]),
         title="Residuals vs Predicted",
         series_name="samples",
         xtitle="Predicted",
@@ -101,8 +112,9 @@ def log_evaluation_plots(
     line = create_line_plot(
         title="Actual vs Predicted (first samples)",
         series=[
-            SeriesInfo("actual", y_plot[:n_line]),
-            SeriesInfo("predicted", y_plot_pred[:n_line]),
+            SeriesInfo(
+                "actual", np.column_stack([y_plot[:n_line], y_plot_pred[:n_line]])
+            ),
         ],
         xtitle="test sample index",
         ytitle="target",
@@ -119,4 +131,3 @@ def log_evaluation_plots(
     )
     table = create_plotly_table(df, title="Sample predictions", series="samples")
     task.upload_artifact("tables/sample_predictions", artifact_object=table)
-

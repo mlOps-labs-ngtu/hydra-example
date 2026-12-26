@@ -59,7 +59,7 @@ def upload_dataset(df: pd.DataFrame, dataset_name: str = "diabetes_large") -> st
 
 def load_dataset_from_clearml(dataset_id: str) -> pd.DataFrame:
     """Загружает датасет из ClearML по id в DataFrame."""
-    ds = Dataset.get(dataset_id=dataset_id, dataset_project=PROJECT_NAME)
+    ds = Dataset.get(dataset_id=dataset_id)
     local_path = ds.get_local_copy()
     csv_files = list(Path(local_path).rglob("*.csv"))
     if not csv_files:

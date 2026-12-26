@@ -1,5 +1,5 @@
 defaults:
   - dataset: ds1
   - loss: null
-  - model: lgbm
+  - model: catboost
   - _self_

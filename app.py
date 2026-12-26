@@ -26,8 +26,8 @@ def my_app(cfg: DictConfig):
     print(OmegaConf.to_yaml(cfg))
 
     # Инициализация ClearML Task (проект HydraLearn)
+    # ClearML автоматически патчит Hydra через PatchHydra при импорте
     task: Task = get_task(project_name=PROJECT_NAME)
-    task.connect(OmegaConf.to_container(cfg, resolve=True))
 
     # Загружаем данные из ClearML Dataset по id из hydra-конфига
     df = load_dataset_from_clearml(

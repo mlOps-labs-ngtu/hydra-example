@@ -14,6 +14,7 @@ log = logging.getLogger(__name__)
 @hydra.main(config_path="config", config_name="config")
 def my_app(cfg: DictConfig):
 
+    print(OmegaConf.to_yaml(cfg))
     # Загружаем данные
     df = pd.read_csv("df.csv")
     X = df[cfg["dataset"]["columns"]]

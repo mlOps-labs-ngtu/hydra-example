@@ -18,7 +18,16 @@ from clearml.utilities.plotly_reporter import (
     SeriesInfo,
     create_2d_scatter_series,
     create_line_plot,
-    create_plotly_table,
+)
+from sklearn.metrics import (
+    accuracy_score,
+    balanced_accuracy_score,
+    classification_report,
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+    roc_auc_score,
 )
 
 log = logging.getLogger(__name__)
@@ -72,7 +81,8 @@ def log_evaluation_plots(
     y_pred: np.ndarray,
     sample_limit: int = 1000,
 ) -> None:
-    """Графики результатов оценки на тестовой выборке."""
+    """Графики результатов оценки на тестовой выборке (интерактивные, через report_plotly)."""
+    logger = task.get_logger()
     y_pred = np.asarray(y_pred, dtype=float).flatten()
     y_true_arr = np.asarray(y_true, dtype=float).flatten()
 
@@ -94,7 +104,9 @@ def log_evaluation_plots(
         ytitle="Predicted",
         mode="markers",
     )
-    task.upload_artifact("plots/actual_vs_predicted", artifact_object=scatter)
+    logger.report_plotly(
+        title="plots/actual_vs_predicted", series="samples", figure=scatter
+    )
 
     # 2. Остатки против предсказаний
     resid_scatter = create_2d_scatter_series(
@@ -105,7 +117,9 @@ def log_evaluation_plots(
         ytitle="Residual",
         mode="markers",
     )
-    task.upload_artifact("plots/residuals_vs_pred", artifact_object=resid_scatter)
+    logger.report_plotly(
+        title="plots/residuals_vs_pred", series="samples", figure=resid_scatter
+    )
 
     # 3. Line: первые N предсказаний против факта
     n_line = min(200, len(y_plot_pred))
@@ -119,7 +133,9 @@ def log_evaluation_plots(
         xtitle="test sample index",
         ytitle="target",
     )
-    task.upload_artifact("plots/line_actual_vs_pred", artifact_object=line)
+    logger.report_plotly(
+        title="plots/line_actual_vs_pred", series="samples", figure=line
+    )
 
     # 4. Таблица с примерами предсказаний
     df = pd.DataFrame(
@@ -129,5 +145,78 @@ def log_evaluation_plots(
             "residual": (y_true_arr - y_pred)[:20],
         }
     )
-    table = create_plotly_table(df, title="Sample predictions", series="samples")
-    task.upload_artifact("tables/sample_predictions", artifact_object=table)
+    logger.report_table(
+        title="tables/sample_predictions", series="samples", table_plot=df
+    )
+
+
+def log_classification_report(
+    task: Task,
+    y_true: np.ndarray,
+    y_pred: np.ndarray,
+    y_prob: np.ndarray | None = None,
+    class_names: list[str] | None = None,
+    prefix: str = "test",
+) -> None:
+    """Метрики и классификационный отчёт: скаляры, таблица и confusion matrix."""
+    y_true_arr = np.asarray(y_true).flatten()
+    y_pred_arr = np.asarray(y_pred).flatten()
+    labels = sorted(np.unique(np.concatenate([y_true_arr, y_pred_arr])))
+    names = class_names if class_names else [str(c) for c in labels]
+
+    # 1. Скаляры с ключевыми метриками
+    metrics = {
+        "accuracy": accuracy_score(y_true_arr, y_pred_arr),
+        "balanced_accuracy": balanced_accuracy_score(y_true_arr, y_pred_arr),
+        "f1_macro": f1_score(y_true_arr, y_pred_arr, average="macro", zero_division=0),
+        "f1_weighted": f1_score(
+            y_true_arr, y_pred_arr, average="weighted", zero_division=0
+        ),
+        "precision_macro": precision_score(
+            y_true_arr, y_pred_arr, average="macro", zero_division=0
+        ),
+        "recall_macro": recall_score(
+            y_true_arr, y_pred_arr, average="macro", zero_division=0
+        ),
+    }
+    # ROC AUC — только для бинарной задачи (или OvR для многоклассовой)
+    if y_prob is not None and len(labels) == 2:
+        y_prob_arr = np.asarray(y_prob).flatten()
+        metrics["roc_auc"] = roc_auc_score(y_true_arr, y_prob_arr)
+    elif y_prob is not None and len(labels) > 2:
+        metrics["roc_auc_ovr"] = roc_auc_score(
+            y_true_arr, np.asarray(y_prob), multi_class="ovr", average="macro"
+        )
+
+    for name, value in metrics.items():
+        task.get_logger().report_single_value(
+            name=f"{prefix}/{name}", value=float(value)
+        )
+
+    # 2. Полный classification_report как таблица
+    report = classification_report(
+        y_true_arr,
+        y_pred_arr,
+        labels=labels,
+        target_names=names,
+        output_dict=True,
+        zero_division=0,
+    )
+    report_df = pd.DataFrame(report).T.reset_index().rename(columns={"index": "class"})
+    task.get_logger().report_table(
+        title="tables/classification_report", series="classes", table_plot=report_df
+    )
+
+    # 3. Confusion matrix как таблица
+    cm = confusion_matrix(y_true_arr, y_pred_arr, labels=labels)
+    cm_df = pd.DataFrame(cm, index=names, columns=[f"pred_{n}" for n in names])
+    cm_df.index.name = "actual \\ predicted"
+    task.get_logger().report_table(
+        title="tables/confusion_matrix", series="matrix", table_plot=cm_df.reset_index()
+    )
+
+    log.info(
+        "Классификационный отчёт залогирован: accuracy=%.4f, f1_macro=%.4f",
+        metrics["accuracy"],
+        metrics["f1_macro"],
+    )

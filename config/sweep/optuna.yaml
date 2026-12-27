@@ -1,0 +1,25 @@
+name: "CatBoost & LightGBM Optuna"
+optimizer_class: clearml.automation.optuna.OptimizerOptuna
+total_max_jobs: 20
+time_limit_per_job: 15.0
+pool_period_min: 0.25
+
+hyper_parameters:
+  - _target_: clearml.automation.DiscreteParameterRange
+    name: Hydra/model
+    values: [catboost, lightgbm]
+  - _target_: clearml.automation.LogUniformParameterRange
+    name: Hydra/model.learning_rate
+    min_value: -3.0 # 10^-3 = 0.001
+    max_value: -0.5 # 10^-0.5 ≈ 0.316
+    base: 10
+  - _target_: clearml.automation.UniformIntegerParameterRange
+    name: Hydra/model.n_estimators
+    min_value: 100
+    max_value: 800
+    step_size: 50
+  - _target_: clearml.automation.UniformIntegerParameterRange
+    name: Hydra/model.max_depth
+    min_value: 4
+    max_value: 10
+    step_size: 1

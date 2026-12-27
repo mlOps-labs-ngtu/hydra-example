@@ -3,7 +3,8 @@ defaults:
   - _self_
 
 project_name: HydraLearn
-base_task_id: "0398483073684139ba3aab16e03b4b65"
+spawn_project: "${project_name}/sweeps/${sweep.name}"
+base_task_id: "PASTE_BASE_TASK_ID"
 execution_queue: "default"
 max_concurrent: 1
 

@@ -14,8 +14,7 @@ def run_sweep(cfg: DictConfig) -> None:
         reuse_last_task_id=False,
     )
 
-    # _convert_="all" превращает ListConfig из OmegaConf в обычные Python list,
-    # чтобы ClearML корректно сериализовал пространство поиска
+    # _convert_="all" переводит OmegaConf ListConfig в обычные Python list
     hyper_parameters = [
         instantiate(param_cfg, _convert_="all")
         for param_cfg in cfg.sweep.hyper_parameters
@@ -30,14 +29,15 @@ def run_sweep(cfg: DictConfig) -> None:
         objective_metric_sign=cfg.objective.sign,
         optimizer_class=optimizer_cls,
         execution_queue=cfg.execution_queue,
+        spawn_project=cfg.spawn_project,
         max_number_of_concurrent_tasks=cfg.max_concurrent,
-        # Ключевой флаг: отключаем дублирующую секцию opt, чтобы Hydra была
-        # единственным источником конфигурации контроллера
+        total_max_jobs=cfg.sweep.get("total_max_jobs", None),
+        time_limit_per_job=cfg.sweep.get("time_limit_per_job", None),
+        pool_period_min=cfg.sweep.get("pool_period_min", 0.5),
+        # Отключаем дублирующую секцию opt, чтобы Hydra была единственным конфигом
         auto_connect_task=False,
     )
 
-    # start_locally() — контроллер и дочерние задачи запускаются локально;
-    # start() — контроллер ставит дочерние задачи в execution_queue для агентов
     optimizer.start()
     optimizer.wait()
     optimizer.stop()

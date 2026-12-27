@@ -1,0 +1,19 @@
+name: "CatBoost & LightGBM Grid"
+optimizer_class: clearml.automation.GridSearch
+
+hyper_parameters:
+  - _target_: clearml.automation.DiscreteParameterRange
+    name: Hydra/model
+    values: [catboost, lightgbm]
+  - _target_: clearml.automation.DiscreteParameterRange
+    name: Hydra/dataset
+    values: [ds1]
+  - _target_: clearml.automation.DiscreteParameterRange
+    name: Hydra/model.learning_rate
+    values: [0.01, 0.05, 0.1]
+  - _target_: clearml.automation.DiscreteParameterRange
+    name: Hydra/model.n_estimators
+    values: [100, 300]
+  - _target_: clearml.automation.DiscreteParameterRange
+    name: Hydra/model.max_depth
+    values: [6, 9]

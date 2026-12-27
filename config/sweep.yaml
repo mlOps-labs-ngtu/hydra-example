@@ -1,0 +1,13 @@
+defaults:
+  - sweep: all_models
+  - _self_
+
+project_name: HydraLearn
+base_task_id: "0398483073684139ba3aab16e03b4b65"
+execution_queue: "default"
+max_concurrent: 1
+
+objective:
+  title: "metrics"
+  series: "rmse"
+  sign: "min"

@@ -2,3 +2,4 @@
 /multirun
 /outputs
 __pycache__
+*clearml.conf
